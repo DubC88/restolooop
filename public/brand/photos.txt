@@ -1,0 +1,5 @@
+Sample photos from Unsplash. Replace with approved images before publication.
+04.jpg  https://images.unsplash.com/photo-1551183053-bf91a1d81141
+06.jpg  https://images.unsplash.com/photo-1555507036-ab1f4038808a
+16.jpg  https://images.unsplash.com/photo-1414235077428-338989a2e8c0
+07.jpg  https://images.unsplash.com/photo-1551024506-0bccd828d307

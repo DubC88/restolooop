@@ -1,0 +1,71 @@
+@font-face{font-family:Fraunces;src:url("fonts/Fraunces700.ttf");font-weight:700;font-display:swap}
+@font-face{font-family:Lato;src:url("fonts/Lato400.ttf");font-weight:400;font-display:swap}
+@font-face{font-family:Lato;src:url("fonts/Lato700.ttf");font-weight:700;font-display:swap}
+@font-face{font-family:"Space Mono";src:url("fonts/SpaceMono700.ttf");font-weight:700;font-display:swap}
+@font-face{font-family:Lato;src:url("fonts/Lato900.ttf");font-weight:900;font-display:swap}
+:root{color-scheme:light;
+--rl-forest:#08241B;
+--rl-evergreen:#205442;
+--rl-sage:#DCE8DF;
+--rl-white:#FFFCF7;
+--rl-sand:#D9CEBD;
+--rl-ink:#202923;
+--rl-muted:#53665D;
+--rl-error:#B52C20;
+--rl-peach:#FCE4DF;
+--rl-color-canvas:var(--rl-white);
+--rl-color-paper:var(--rl-bone);
+--rl-color-text:var(--rl-ink);
+--rl-color-secondary:var(--rl-muted);
+--rl-color-action:var(--rl-green);
+--rl-color-hover:var(--rl-evergreen);
+--rl-color-selected:var(--rl-sage);
+--rl-color-accent:var(--rl-red);
+--rl-color-danger:var(--rl-error);
+--rl-color-alert:var(--rl-peach);
+--rl-color-line:var(--rl-sand);
+--rl-color-founding:var(--rl-gold);
+--rl-space-4:4px;
+--rl-space-8:8px;
+--rl-space-12:12px;
+--rl-space-16:16px;
+--rl-space-24:24px;
+--rl-space-32:32px;
+--rl-space-48:48px;
+--rl-space-64:64px;
+--rl-space-96:96px;
+--rl-time-press:120ms;
+--rl-time-transition:180ms;
+--rl-time-stamp:240ms;
+--rl-time-open:420ms;
+--rl-time-upgrade:600ms;
+
+ --rl-green:#0F372B; --rl-bone:#EFE7DA; --rl-red:#E8392B;
+ --rl-gold:#D4AF37; --rl-shadow:#B99138; --rl-highlight:#F5DE94;
+ --rl-heading:Fraunces,Georgia,serif; --rl-body:Lato,Arial,sans-serif; --rl-serial:"Space Mono",monospace;
+ --rl-gutter:clamp(20px,5vw,72px); --rl-max:1240px; --rl-unit:8px;
+ --rl-card:20px; --rl-field:12px; --rl-pill:999px;
+ --rl-foil:linear-gradient(115deg,var(--rl-shadow),var(--rl-highlight) 35%,var(--rl-gold) 68%,var(--rl-shadow));
+}
+.rl-title{font:700 clamp(3rem,7vw,6rem)/1.02 var(--rl-heading);letter-spacing:-.04em}
+.rl-body{font:400 1.125rem/1.5 var(--rl-body);color:var(--rl-green);background:var(--rl-bone)}
+.rl-button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border:1px solid transparent;border-radius:var(--rl-pill);font:700 1rem/1.25 var(--rl-body);background:var(--rl-green);color:var(--rl-bone)}
+.rl-button.reverse{background:var(--rl-bone);color:var(--rl-green)}
+.rl-button:focus-visible,.rl-field:focus-visible{outline:3px solid var(--rl-red);outline-offset:4px}
+.rl-field{min-height:48px;padding:12px 16px;font:400 1rem/1.4 var(--rl-body);background:var(--rl-bone);color:var(--rl-green);border:1px solid currentColor;border-radius:var(--rl-field)}
+.rl-passport{background:var(--rl-green);color:var(--rl-bone)}
+.rl-passport[data-tier="founding"]{background:var(--rl-foil);color:var(--rl-green)}
+
+/* Infinity Ribbon | Use the supplied SVG, including its original colour stops. */
+.rl-wordmark{display:block;width:clamp(136px,16vw,220px);height:auto}
+.rl-ribbon{display:block;width:62%;height:auto;margin-inline:auto}
+
+.rl-button:not(:disabled):not(.reverse):hover{background:var(--rl-evergreen)}
+.rl-button:not(:disabled):active{transform:translateY(1px)}
+.rl-button:disabled{background:var(--rl-sage);color:var(--rl-muted);cursor:not-allowed}
+.rl-field[aria-invalid=true]{border:2px solid var(--rl-error)}
+.rl-chip{min-height:44px;padding:10px 18px;border:1px solid var(--rl-green);border-radius:999px;color:var(--rl-green);background:var(--rl-white);font:700 16px Lato}
+.rl-chip[aria-pressed=true]{background:var(--rl-green);color:var(--rl-bone)}
+.rl-chip[aria-pressed=true]:before{content:"✓  "}
+.rl-chip:focus-visible{outline:3px solid var(--rl-red);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){[class^=rl-]{animation:none!important;transition:none!important}}
