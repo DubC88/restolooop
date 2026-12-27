@@ -7,6 +7,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Agent skill bundles contain third-party tools outside the application.
+    ".agents/skills/**",
+    ".cursor/skills/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     ".next-*/**",
