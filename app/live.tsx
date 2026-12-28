@@ -1,26 +1,9 @@
 "use client";
-import { ClerkProvider, UserButton, useAuth } from "@clerk/nextjs";
-import { frFR, enUS } from "@clerk/localizations";
+import { useAuth } from "@clerk/nextjs";
 import { createClient } from "@supabase/supabase-js";
 import { useEffect } from "react";
-
 import type { Live } from "./signals";
-export function Pilot({
-  en,
-  children,
-}: {
-  en: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <ClerkProvider localization={en ? enUS : frFR} afterSignOutUrl="/">
-      <div className="wrap account">
-        <UserButton />
-      </div>
-      {children}
-    </ClerkProvider>
-  );
-}
+
 export function Listener({
   live,
   topic,

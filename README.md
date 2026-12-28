@@ -1,31 +1,53 @@
 # Restolooop Passport
 
-Next.js 16.5.3 App Router, React 19.3.1, strict TypeScript, Tailwind 4 and the supplied V2 artwork. Use Node 24 and npm. Run from this directory. On Windows, extract the ZIP first and double-click Start-Demo.cmd. Keep its window open while using the demo. The existing ESLint dependency tree requires legacy peer resolution.
+Next.js 16.5.3 App Router, React 19.3.1, strict TypeScript, Tailwind 4 and the supplied V2 artwork. Use Node 24 and npm. Run from this directory. The existing ESLint dependency tree requires legacy peer resolution.
 
 ```sh
 npm ci --legacy-peer-deps
-npm run dev:demo
+npm run dev
 ```
 
-Open http://localhost:3000/demo for the fictional checkout or http://localhost:3000/ for the public design. Keep dev dependencies installed for PGlite. Use one long-running Node process with the project directory, tests/local.sql and supabase/migrations available. Restarting clears demo data. No Clerk account or database needed. Do not put pilot settings in a demo process.
+Open http://localhost:3000. Sign-in uses Clerk; data lives in Supabase through Clerk's native Supabase integration (the browser never holds a Supabase service key). The app has a single runtime: Clerk plus Supabase. Without those environment variables the public pages still render and application routes show a setup notice (`RL-SETUP`).
 
-For two devices, set DEMO_ORIGIN to the exact trusted private HTTPS origin without trailing slash before building and starting. Open that origin on both phones and pair from the first with Jumeler. A QR pointing at localhost only works on the machine serving it. Camera permission needs a secure context. Keep the demo private. Use two separate browser profiles for local rehearsal.
+## Environment
 
-```sh
-npm run build:demo
-npm run start:demo
-```
+Copy `.env.example` to `.env.local` (or set the same names in the Vercel project) and fill in:
 
-Use a separate process and environment for the pilot. The unconfigured pilot displays a setup message at http://localhost:3001/me/passport. Never use a public pilot for rehearsal. See [pilot gates](docs/PILOT-RUNBOOK.md) before configuration. The example file contains variable names only.
+| Name | Where to find it |
+|---|---|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk dashboard → API keys (`pk_test_…` or `pk_live_…`) |
+| `CLERK_SECRET_KEY` | Clerk dashboard → API keys (`sk_test_…` or `sk_live_…`) |
+| `SUPABASE_URL` | Supabase project → Project Settings → API |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase project → Project Settings → API (publishable/anon key) |
+| `CLERK_ISSUER` | Optional. Defaults to the issuer encoded in the publishable key (`https://<frontend-api>`). |
+| `APP_ORIGIN` | Optional canonical HTTPS origin used for invite links, printed QR codes and Clerk authorized parties. |
 
-```sh
-npm run dev:pilot
-# For production compilation and local verification instead of dev
-npm run build:pilot
-npm run start:pilot
-```
+Server-side code derives the expected issuer from `CLERK_ISSUER` or the publishable key and rejects sessions whose `iss` claim does not match. Every Supabase call forwards the signed-in user's Clerk session token, so Postgres row-level security and `passport.actor()` enforce access.
 
-The mode scripts set RESTO_MODE and isolate the two Next outputs. Plain npm run build requires an explicit mode. Do not serve both modes from the same origin or reuse cookies. Stop the corresponding server before rebuilding.
+## Clerk + Supabase setup
+
+1. In Clerk, enable the sign-in methods you want and set the app's sign-in URL to `/sign-in`.
+2. Enable Clerk's native Supabase integration, then add the Clerk issuer (`https://<your-instance>`) under Supabase **Authentication → Third-party auth**.
+3. Apply the six ordered files in `supabase/migrations` to an empty Supabase project (see [setup notes](docs/SETUP.md)).
+4. As database owner, add the exact issuer to `passport.trusted_issuers`.
+5. Sign in once, provision your operator profile, then run `select passport.bootstrap('<profile-uuid>')` once as database owner.
+
+See [docs/SETUP.md](docs/SETUP.md) for the full checklist and [docs/SCHEMA-CHANGES.md](docs/SCHEMA-CHANGES.md) for the migration map.
+
+## Routes
+
+| Path | Purpose |
+|---|---|
+| `/`, `/restaurants` | Bilingual public landing pages and language toggle |
+| `/sign-in` | Clerk sign-in / sign-up (`next` redirect allowlist) |
+| `/join`, `/invite/[code]` | Explicit diner join and referral qualification |
+| `/explore`, `/onboarding`, `/me`, `/me/passport`, `/me/saved`, `/me/rewards`, `/me/invites` | Discovery, preferences, profile, card, wallet, history and invitations |
+| `/q/[code]`, `/staff` | Sign lookup, enrollment, timed request, camera, queue and decision |
+| `/restaurants/start`, `/dashboard` | Restaurant application, publication, staff access, QR and report |
+| `/admin` | Operator review, reversals and campaign closure |
+| `/api/counter` | Same-origin JSON POST, Clerk session check, Supabase RPC (`api` schema) |
+
+Application routes (`/join`, `/invite/*`, `/me/*`, `/explore`, `/onboarding`, `/q/*`, `/staff`, `/dashboard`, `/admin`, `/restaurants/start`) are protected by `proxy.ts` (`clerkMiddleware`). `/api/counter` verifies the Clerk session and issuer itself and returns JSON errors.
 
 ## Verification
 
@@ -34,10 +56,6 @@ npm run lint
 npm run typecheck
 npm test
 npm run test:race
-# With demo running on 3000
-npm run test:ui
-# With both demo and unconfigured pilot running
-npm run test:isolation
 ```
 
-The race test uses a disposable Linux x64 PostgreSQL binary or a PostgreSQL bin directory supplied via PGBIN. Use an unprivileged account. Browser tests default to /usr/bin/chromium and accept CHROME. They write fictional screenshots and a sample PDF under docs. [Build status](docs/BUILD-STATUS.md) · [Demo script](docs/DEMO-SCRIPT.md) · [Schema](docs/SCHEMA-CHANGES.md) · [QA](docs/QA.md).
+`npm test` runs the SQL schema, RLS and API checks on an in-memory PGlite database. `npm run test:race` runs the concurrency checks on a disposable local PostgreSQL binary (or a bin directory supplied via `PGBIN`). Both use `tests/local.sql` as a local auth/Realtime stand-in and never touch a remote database. Browser verification needs a configured Clerk + Supabase environment.

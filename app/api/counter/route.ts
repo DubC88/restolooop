@@ -1,21 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@supabase/supabase-js";
-import { configured } from "@/lib/config";
-const demoMode = process.env.NEXT_PUBLIC_RESTO_MODE === "demo";
+import { configured, expectedIssuer, sameIssuer } from "@/lib/config";
+
 const limit = new Map<string, number>();
+
+function sameOrigin(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  let host: string;
+  try {
+    host = new URL(origin).host;
+  } catch {
+    return false;
+  }
+  const allowed = new Set<string>();
+  for (const value of [
+    req.nextUrl.host,
+    req.headers.get("host"),
+    ...(req.headers.get("x-forwarded-host")?.split(",") ?? []),
+  ])
+    if (value?.trim()) allowed.add(value.trim());
+  for (const value of [
+    process.env.APP_ORIGIN,
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    if (!value) continue;
+    try {
+      allowed.add(
+        new URL(value.startsWith("http") ? value : `https://${value}`).host,
+      );
+    } catch {}
+  }
+  return allowed.has(host);
+}
+
 export async function POST(req: NextRequest) {
-  const origin = demoMode
-    ? process.env.DEMO_ORIGIN || "http://localhost:3000"
-    : process.env.PILOT_ORIGIN;
   const fail = (error: string, status = 403) =>
     NextResponse.json(
       { error, incident: crypto.randomUUID().slice(0, 8) },
       { status },
     );
   if (
-    !origin ||
-    req.headers.get("origin") !== origin ||
+    !sameOrigin(req) ||
     !req.headers.get("content-type")?.startsWith("application/json") ||
     Number(req.headers.get("content-length") ?? Infinity) > 2048
   )
@@ -31,26 +60,26 @@ export async function POST(req: NextRequest) {
     if (
       ![op, loc, arg, detail].every(
         (v) => typeof v === "string" && v.length <= 300,
-      )
+      ) ||
+      typeof payload !== "object" ||
+      payload === null ||
+      Array.isArray(payload)
     )
       return fail("invalid");
-    const key =
-      Math.floor(Date.now() / 60000) +
-      "/" +
-      ((demoMode && req.cookies.get("rl-space")?.value) ||
-        req.headers.get("x-real-ip") ||
-        "local");
+    const ip =
+      req.headers.get("x-real-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+      "local";
+    const key = Math.floor(Date.now() / 60000) + "/" + ip;
     if (limit.size > 1000) limit.clear();
     limit.set(key, (limit.get(key) || 0) + 1);
     if (limit.get(key)! > 240) return fail("busy", 429);
-    if (process.env.NEXT_PUBLIC_RESTO_MODE === "demo")
-      return await (await import("@/lib/demo")).demo(req, op, loc, arg, detail);
-    if (!configured()) return fail("setup", 503);
     if (["pair", "reset"].includes(op)) return fail("denied");
+    if (!configured()) return fail("setup", 503);
     const session = await auth();
     if (
       !session.userId ||
-      session.sessionClaims?.iss !== process.env.CLERK_ISSUER
+      !sameIssuer(session.sessionClaims?.iss, expectedIssuer())
     )
       return fail("login", 401);
     const db = createClient(

@@ -1,20 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
-import dynamic from "next/dynamic";
+import { Show, UserButton } from "@clerk/nextjs";
 import Counter from "./counter";
-const Pilot = dynamic(() => import("./pilot").then((m) => m.Pilot), {
-  ssr: false,
-});
-const Login = dynamic(() => import("./login"), { ssr: false });
-export const demo = process.env.NEXT_PUBLIC_RESTO_MODE === "demo";
-export const Language = createContext(false);
-export function useText() {
-  const en = useContext(Language);
-  return (fr: string, english: string) => (en ? english : fr);
-}
+import Login from "./login";
+import { useLocale, useText } from "./language";
+
 export function Icon({ name, size = 24 }: { name: string; size?: number }) {
   return (
     <Image
@@ -55,25 +48,13 @@ export default function Interface({
   origin: string;
 }) {
   const path = usePathname();
-  const [en, setEn] = useState(false);
+  const { en, toggle } = useLocale();
   const [menu, setMenu] = useState(false);
-  useEffect(() => {
-    const english = localStorage.getItem("language") === "en";
-    document.documentElement.lang = english ? "en-CA" : "fr-CA";
-    if (english) queueMicrotask(() => setEn(true));
-  }, []);
   const t = (fr: string, english: string) => (en ? english : fr);
   const content = <Counter key={path} path={path} origin={origin} />;
   const home = path === "/" || path === "/restaurants";
-  const start = demo ? "/demo" : "/join";
   return (
-    <Language.Provider value={en}>
-      {demo && (
-        <div className="notice">
-          {t("Démo seulement · données fictives", "Demo only · fictional data")}
-          <Link href="/demo">{t("Essayer la démo", "Try the demo")} ↗</Link>
-        </div>
-      )}
+    <>
       <header>
         <div className="wrap bar">
           <Link href="/" aria-label="Restolooop">
@@ -101,19 +82,17 @@ export default function Interface({
             </nav>
           )}
           <div className="row">
-            <button
-              className="locale"
-              onClick={() => {
-                localStorage.setItem("language", en ? "fr" : "en");
-                document.documentElement.lang = en ? "fr-CA" : "en-CA";
-                setEn(!en);
-              }}
-            >
+            <button className="locale" onClick={toggle}>
               {en ? "FR" : "EN"}
             </button>
             {home ? (
               <>
-                <Link className="btn wide" href={start}>
+                {ready && (
+                  <Show when="signed-in">
+                    <UserButton />
+                  </Show>
+                )}
+                <Link className="btn wide" href="/join">
                   {t("Inscription gratuite", "Join free")}
                 </Link>
                 <button
@@ -124,23 +103,26 @@ export default function Interface({
                   Menu
                 </button>
               </>
-            ) : demo ? (
-              <Link href="/demo">{t("Comptoir", "Counter")}</Link>
-            ) : ready ? (
-              <Link href="/sign-in">{t("Connexion", "Sign in")}</Link>
+            ) : ready && !path.startsWith("/sign-in") ? (
+              <Show
+                when="signed-in"
+                fallback={<Link href="/sign-in">{t("Connexion", "Sign in")}</Link>}
+              >
+                <UserButton />
+              </Show>
             ) : null}
           </div>
         </div>
       </header>
       {home ? (
         <Landing merchant={path === "/restaurants"} />
-      ) : !demo && !ready ? (
+      ) : !ready ? (
         <main className="wrap narrow">
-          <h2>{t("Pilote en attente", "Pilot on hold")}</h2>
+          <h2>{t("Configuration requise", "Setup required")}</h2>
           <p>
             {t(
-              "La connexion sécurisée et la base de données doivent être configurées.",
-              "Secure sign-in and the database still need configuration.",
+              "La connexion Clerk et la base de données Supabase doivent être configurées.",
+              "Clerk sign-in and the Supabase database still need configuration.",
             )}
           </p>
           <code>RL-SETUP</code>
@@ -148,25 +130,17 @@ export default function Interface({
             {t("Réessayer", "Retry")}
           </Link>
         </main>
-      ) : !demo && path.startsWith("/sign-in") ? (
-        <Login en={en} />
-      ) : demo ? (
-        content
+      ) : path.startsWith("/sign-in") ? (
+        <Login />
       ) : (
-        <Pilot en={en}>{content}</Pilot>
+        content
       )}
-    </Language.Provider>
+    </>
   );
 }
 function Landing({ merchant }: { merchant: boolean }) {
   const t = useText();
-  const start = merchant
-    ? demo
-      ? "/dashboard"
-      : "/restaurants/start"
-    : demo
-      ? "/demo"
-      : "/join";
+  const start = merchant ? "/restaurants/start" : "/join";
   const [taste, choose] = useState("");
   return (
     <main>
@@ -229,12 +203,8 @@ function Landing({ merchant }: { merchant: boolean }) {
               strokeDasharray="6 7"
             />
           </svg>
-          {demo && (
-            <>
-              <div className="print pasta" />
-              <div className="print dessert" />
-            </>
-          )}
+          <div className="print pasta" />
+          <div className="print dessert" />
           <div className="tilt">
             <Cover />
           </div>
@@ -276,14 +246,12 @@ function Landing({ merchant }: { merchant: boolean }) {
             t("Recommencez.", "Repeat."),
           ].map((s, i) => (
             <article key={s}>
-              {demo && (
-                <Image
-                  width={450}
-                  height={270}
-                  alt=""
-                  src={"/brand/" + ["06", "04", "07"][i] + ".jpg"}
-                />
-              )}
+              <Image
+                width={450}
+                height={270}
+                alt=""
+                src={"/brand/" + ["06", "04", "07"][i] + ".jpg"}
+              />
               <h3>{s}</h3>
               <p>
                 {
@@ -342,14 +310,12 @@ function Landing({ merchant }: { merchant: boolean }) {
                   }
                 }}
               >
-                {demo && (
-                  <Image
-                    src={"/brand/" + ["06", "16", "07"][j] + ".jpg"}
-                    alt=""
-                    width={400}
-                    height={440}
-                  />
-                )}
+                <Image
+                  src={"/brand/" + ["06", "16", "07"][j] + ".jpg"}
+                  alt=""
+                  width={400}
+                  height={440}
+                />
                 <h3>
                   {taste === x ? "✓ " : ""}
                   {["Brunch", t("Bols", "Bowls"), "Desserts"][j]}
@@ -358,7 +324,7 @@ function Landing({ merchant }: { merchant: boolean }) {
             ))}
           </div>
           {taste && (
-            <Link className="btn" href={demo ? "/onboarding" : "/join"}>
+            <Link className="btn" href="/join">
               {t("Modifier mes choix", "Edit my choices")} →
             </Link>
           )}
