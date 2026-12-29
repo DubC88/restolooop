@@ -6,6 +6,11 @@ import { configured, expectedIssuer, sameIssuer } from "@/lib/config";
 const limit = new Map<string, number>();
 
 function sameOrigin(req: NextRequest) {
+  // Fetch Metadata is set by the browser itself, so it still proves
+  // same-origin when a preview proxy rewrites Host/X-Forwarded-Host.
+  const site = req.headers.get("sec-fetch-site");
+  if (site === "same-origin") return true;
+  if (site === "cross-site") return false;
   const origin = req.headers.get("origin");
   if (!origin) return false;
   let host: string;
