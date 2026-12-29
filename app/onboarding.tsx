@@ -15,6 +15,7 @@ import { WelcomeScreen } from "@/components/onboarding/WelcomeScreen";
 import { useText } from "./language";
 import {
   AREAS,
+  STEP_IDS,
   chapterFor,
   clearDraft,
   draftPayload,
@@ -23,6 +24,7 @@ import {
   saveDraft,
   saveReferral,
   sanitizeDraft,
+  stepNumber,
   type Draft,
   type OnboardingState,
 } from "@/lib/onboarding";
@@ -34,10 +36,15 @@ export default function Onboarding({ origin }: { origin: string }) {
   const t = useText();
   const router = useRouter();
   const inviteParam = useSearchParams().get("invite") ?? "";
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => sanitizeDraft({}));
   const [state, setState] = useState<OnboardingState | null>(null);
+  const [profileCheck, setProfileCheck] = useState<{
+    user: string;
+    error: string;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [inviteToken, setInviteToken] = useState("");
   const [finalizing, setFinalizing] = useState(false);
   const [completeError, setCompleteError] = useState("");
@@ -46,6 +53,9 @@ export default function Onboarding({ origin }: { origin: string }) {
   const draftRef = useRef(draft);
   const persist = useRef(true);
   const completing = useRef(false);
+  const [completedHere, setCompletedHere] = useState(false);
+  const attemptRef = useRef<{ user: string; n: number } | null>(null);
+  const progressUnsupported = useRef(false);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -69,65 +79,116 @@ export default function Onboarding({ origin }: { origin: string }) {
   }, [draft, ready]);
 
   useEffect(() => {
-    if (!ready || !isLoaded || !isSignedIn || completing.current) return;
+    if (!ready || !isLoaded) return;
+    if (!isSignedIn || !userId) {
+      attemptRef.current = null;
+      return;
+    }
+    if (completing.current) return;
+    if (
+      attemptRef.current?.user === userId &&
+      attemptRef.current.n === attempt
+    )
+      return;
+    attemptRef.current = { user: userId, n: attempt };
     let active = true;
     rpc<OnboardingState>("onboarding", "", "state")
       .then((s) => {
         if (!active || completing.current) return;
+        setProfileCheck({ user: userId, error: "" });
         setState(s);
         if (s.member && s.completed) {
           router.replace("/me");
           return;
         }
-        if (s.member)
-          setDraft((prev) => {
-            const primary = prev.primary || s.primary || s.areas[0] || "";
-            return sanitizeDraft({
-              ...prev,
-              firstName: prev.firstName || s.firstName || "",
+        if (s.member) {
+          // Signed-in members resume from their saved Supabase state, never
+          // from a browser draft that may belong to another visitor.
+          const primary = s.primary || s.areas[0] || "";
+          const saved = stepNumber(s.step);
+          const resume = !primary
+            ? 2
+            : saved >= 2 && saved <= 6
+              ? saved
+              : 6;
+          setDraft(
+            sanitizeDraft({
+              ...draftRef.current,
+              firstName: (s.firstName || "").slice(0, 60),
               primary,
-              areas: prev.areas.length
-                ? prev.areas
-                : s.areas.filter((a) => a !== primary),
-              tastes: prev.tastes.length ? prev.tastes : s.tastes,
-              dining: prev.dining.length ? prev.dining : s.dining,
-              dietary: prev.dietary.length ? prev.dietary : s.dietary,
-              budget: prev.budget || s.budget || "",
-              nominations: prev.nominations.some((n) => n.name.trim())
-                ? prev.nominations
-                : s.nominations.map((n) => ({
-                    name: n.name,
-                    area: n.area ?? "",
-                    comment: n.comment ?? "",
-                  })),
-              step: Math.max(prev.step, 6),
-            });
-          });
+              areas: s.areas.filter((a) => a !== primary),
+              tastes: s.tastes,
+              dining: s.dining,
+              dietary: s.dietary,
+              budget: s.budget || "",
+              nominations: s.nominations.map((n) => ({
+                name: n.name,
+                area: n.area ?? "",
+                comment: n.comment ?? "",
+              })),
+              marketing: s.marketing,
+              step: resume,
+            }),
+          );
+        }
       })
       .catch((error) => {
-        if (active && rpcCode(error) === "login")
-          router.replace(
-            "/sign-in?next=" + encodeURIComponent("/onboarding"),
-          );
+        if (!active) return;
+        const code = rpcCode(error);
+        if (code === "login") {
+          router.replace("/sign-in?next=" + encodeURIComponent("/onboarding"));
+          return;
+        }
+        setProfileCheck({ user: userId, error: code });
       });
     return () => {
       active = false;
     };
-  }, [ready, isLoaded, isSignedIn, router]);
+  }, [ready, isLoaded, isSignedIn, userId, attempt, router]);
 
   const update = useCallback((patch: Partial<Draft>) => {
     setDraft((prev) => sanitizeDraft({ ...prev, ...patch }));
   }, []);
+
+  const track = useCallback(
+    (step: number) => {
+      if (step > 6 || !isSignedIn || !state?.member || state.completed) return;
+      setState((prev) => (prev ? { ...prev, step: STEP_IDS[step - 1] } : prev));
+      if (progressUnsupported.current) return;
+      void rpc<OnboardingState>("onboarding", "", "progress", "", {
+        step: STEP_IDS[step - 1],
+      }).catch((error) => {
+        if (rpcCode(error) === "invalid") progressUnsupported.current = true;
+      });
+    },
+    [isSignedIn, state],
+  );
+
   const go = useCallback(
-    (step: number) => update({ step: Math.min(9, Math.max(1, step)) }),
-    [update],
+    (step: number) => {
+      const next = Math.min(9, Math.max(1, step));
+      update({ step: next });
+      track(next);
+    },
+    [update, track],
   );
 
   const finalize = useCallback(async (): Promise<boolean> => {
+    if (completing.current) return false;
+    const payload = draftPayload(draftRef.current);
+    if (!payload.firstName) {
+      setCompleteError("invalid");
+      return false;
+    }
+    if (payload.areas.length === 0) {
+      setCompleteError("invalid");
+      update({ step: 2 });
+      return false;
+    }
     completing.current = true;
+    if (userId) setProfileCheck({ user: userId, error: "" });
     setFinalizing(true);
     setCompleteError("");
-    const payload = draftPayload(draftRef.current);
     const send = () =>
       rpc<OnboardingState>("onboarding", "", "complete", "", payload);
     try {
@@ -139,6 +200,7 @@ export default function Onboarding({ origin }: { origin: string }) {
         await new Promise((resolve) => setTimeout(resolve, 900));
         result = await send();
       }
+      setCompletedHere(true);
       persist.current = false;
       clearDraft();
       setState(result);
@@ -151,7 +213,7 @@ export default function Onboarding({ origin }: { origin: string }) {
       setFinalizing(false);
     }
     return true;
-  }, []);
+  }, [update, userId]);
 
   const createInvite = useCallback(async (): Promise<string> => {
     setActionBusy(true);
@@ -191,7 +253,21 @@ export default function Onboarding({ origin }: { origin: string }) {
 
   const finish = useCallback(() => router.push("/me"), [router]);
 
-  if (!ready)
+  const profileReady =
+    completedHere ||
+    !isSignedIn ||
+    Boolean(userId && profileCheck?.user === userId && !profileCheck.error);
+  const checkError =
+    isSignedIn && userId && profileCheck?.user === userId
+      ? profileCheck.error
+      : "";
+  const redirecting =
+    profileReady &&
+    state?.member === true &&
+    state.completed &&
+    !completedHere;
+
+  if (!ready || !isLoaded || (!profileReady && !checkError) || redirecting)
     return (
       <OnboardingLayout chapter={0} step={0}>
         <p role="status" className="ob-loading">
@@ -200,8 +276,32 @@ export default function Onboarding({ origin }: { origin: string }) {
       </OnboardingLayout>
     );
 
+  if (checkError)
+    return (
+      <OnboardingLayout chapter={0} step={0}>
+        <div role="alert" className="ob-alert">
+          {t(
+            "Impossible d'ouvrir votre passeport pour le moment.",
+            "We couldn't open your passport right now.",
+          )}{" "}
+          <code>{checkError}</code>{" "}
+          <button
+            type="button"
+            className="ob-link"
+            onClick={() => {
+              setProfileCheck(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t("Réessayer", "Try again")}
+          </button>
+        </div>
+      </OnboardingLayout>
+    );
+
+  const accountState = isSignedIn ? state : null;
   const requested = draft.step;
-  const step = requested >= 7 && !state?.member ? 6 : requested;
+  const step = requested >= 7 && !accountState?.member ? 6 : requested;
   const chapter = chapterFor(step);
   const actionMessage = actionError ? rpcErrorMessage(actionError, t) : "";
   let screen: ReactNode = null;
@@ -226,7 +326,10 @@ export default function Onboarding({ origin }: { origin: string }) {
         onChange={(tastes) => update({ tastes })}
         onBack={() => go(2)}
         onContinue={() => go(4)}
-        onSkip={() => update({ tastes: [], step: 4 })}
+        onSkip={() => {
+          update({ tastes: [], step: 4 });
+          track(4);
+        }}
       />
     );
   } else if (step === 4) {
@@ -269,9 +372,15 @@ export default function Onboarding({ origin }: { origin: string }) {
               : [{ name: "", area: "", comment: "" }]
           }
           onChange={(nominations) => update({ nominations })}
-          onSubmit={(nominations) => update({ nominations, step: 6 })}
+          onSubmit={(nominations) => {
+            update({ nominations, step: 6 });
+            track(6);
+          }}
           onBack={() => go(4)}
-          onSkip={() => update({ nominations: [], step: 6 })}
+          onSkip={() => {
+            update({ nominations: [], step: 6 });
+            track(6);
+          }}
         />
       </section>
     );
@@ -288,12 +397,12 @@ export default function Onboarding({ origin }: { origin: string }) {
         onBack={() => go(5)}
       />
     );
-  } else if (step === 7 && state?.member) {
-    screen = <PassportReveal state={state} onExplore={() => go(8)} />;
-  } else if (step === 8 && state?.member) {
+  } else if (step === 7 && accountState?.member) {
+    screen = <PassportReveal state={accountState} onExplore={() => go(8)} />;
+  } else if (step === 8 && accountState?.member) {
     screen = (
       <FoundingStep
-        state={state}
+        state={accountState}
         origin={origin}
         invite={inviteToken}
         onInvite={createInvite}
@@ -304,10 +413,10 @@ export default function Onboarding({ origin }: { origin: string }) {
         error={actionMessage}
       />
     );
-  } else if (state?.member) {
+  } else if (accountState?.member) {
     screen = (
       <LaunchStep
-        state={state}
+        state={accountState}
         onConsent={(marketing) => void setConsent(marketing)}
         onBack={() => go(8)}
         onFinish={finish}

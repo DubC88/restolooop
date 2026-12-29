@@ -19,12 +19,14 @@ type ClerkErrorShape = {
     message?: string;
     longMessage?: string;
     paramName?: string;
+    clerkRuntimeError?: boolean;
     meta?: { paramName?: string };
   }[];
   code?: string;
   message?: string;
   longMessage?: string;
   paramName?: string;
+  clerkRuntimeError?: boolean;
   meta?: { paramName?: string };
 };
 
@@ -68,6 +70,7 @@ export function AccountCreationForm({
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  const authBusy = useRef(false);
 
   useEffect(() => {
     if (!cooldown) return;
@@ -82,6 +85,18 @@ export function AccountCreationForm({
     const message =
       first?.longMessage || first?.message || e.longMessage || e.message || "";
     const param = first?.paramName || first?.meta?.paramName || e.meta?.paramName;
+    if (
+      errorCode === "protect_check_execution_failed" ||
+      first?.clerkRuntimeError ||
+      e.clerkRuntimeError ||
+      (!errorCode && message.startsWith("Clerk:"))
+    )
+      return {
+        form: t(
+          "La vérification de sécurité n'a pas abouti. Réessayez dans un instant.",
+          "The security check didn't complete. Please try again in a moment.",
+        ),
+      };
     if (
       errorCode === "form_identifier_exists" ||
       errorCode === "identifier_exists"
@@ -160,7 +175,9 @@ export function AccountCreationForm({
     if (next.firstName) return nameRef.current?.focus();
     if (next.email) return emailRef.current?.focus();
     if (next.password) return passwordRef.current?.focus();
+    if (authBusy.current) return;
     if (!isSignedIn && !signUp) return;
+    authBusy.current = true;
     setSending(true);
     setNotice("");
     try {
@@ -215,6 +232,7 @@ export function AccountCreationForm({
       console.log("[v0] signUp.create threw", error);
       setErrors(describe(error));
     } finally {
+      authBusy.current = false;
       setSending(false);
     }
   }
@@ -232,7 +250,8 @@ export function AccountCreationForm({
       codeRef.current?.focus();
       return;
     }
-    if (!signUp) return;
+    if (!signUp || authBusy.current) return;
+    authBusy.current = true;
     setVerifying(true);
     setErrors({});
     try {
@@ -261,8 +280,22 @@ export function AccountCreationForm({
     } catch (error) {
       setErrors(describe(error));
     } finally {
+      authBusy.current = false;
       setVerifying(false);
     }
+  }
+
+  function openPassport() {
+    if (finalizing) return;
+    if (!firstName.trim()) {
+      setErrors({
+        firstName: t("Entrez votre prénom.", "Enter your first name."),
+      });
+      nameRef.current?.focus();
+      return;
+    }
+    setErrors({});
+    void finalize();
   }
 
   async function resend() {
@@ -316,6 +349,34 @@ export function AccountCreationForm({
               {user.primaryEmailAddress.emailAddress}
             </p>
           )}
+          <div className="ob-field">
+            <label htmlFor="ob-account-first">
+              {t("Prénom", "First name")}
+            </label>
+            <input
+              ref={nameRef}
+              id="ob-account-first"
+              name="firstName"
+              autoComplete="given-name"
+              maxLength={60}
+              value={firstName}
+              onChange={(e) => {
+                onFirstName(e.target.value);
+                if (errors.firstName)
+                  setErrors((x) => ({ ...x, firstName: undefined }));
+              }}
+              aria-invalid={Boolean(errors.firstName)}
+              aria-describedby={
+                errors.firstName ? "ob-account-first-err" : undefined
+              }
+              required
+            />
+            {errors.firstName && (
+              <p id="ob-account-first-err" className="ob-error" role="alert">
+                {errors.firstName}
+              </p>
+            )}
+          </div>
           {finalizeMessage && (
             <p className="ob-alert" role="alert">
               {finalizeMessage}
@@ -325,7 +386,7 @@ export function AccountCreationForm({
             type="button"
             className="ob-btn ob-btn-primary ob-btn-block"
             disabled={finalizing}
-            onClick={() => void finalize()}
+            onClick={openPassport}
           >
             {finalizing
               ? t("Création de votre passeport…", "Creating your passport…")

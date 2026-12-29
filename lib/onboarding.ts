@@ -39,6 +39,7 @@ export type OnboardingState = {
   issued?: string | null;
   firstName?: string | null;
   completed: boolean;
+  step?: string | null;
   gold: boolean;
   welcome?: string | null;
   primary?: string | null;
@@ -135,6 +136,20 @@ export const CHAPTERS: { fr: string; en: string }[] = [
 ];
 export function chapterFor(step: number) {
   return step <= 3 ? 0 : step <= 5 ? 1 : step === 6 ? 2 : step === 7 ? 3 : 4;
+}
+
+// Identifiers persisted through api.onboarding('progress') for steps 1-6.
+export const STEP_IDS = [
+  "welcome",
+  "neighbourhood",
+  "tastes",
+  "personalize",
+  "nominate",
+  "account",
+] as const;
+export function stepNumber(id: string | null | undefined) {
+  const index = STEP_IDS.indexOf(id as (typeof STEP_IDS)[number]);
+  return index >= 0 ? index + 1 : 0;
 }
 
 export const EMPTY_DRAFT: Draft = {

@@ -28,7 +28,7 @@ Server-side code derives the expected issuer from `CLERK_ISSUER` or the publisha
 
 1. In Clerk, enable the sign-in methods you want and set the app's sign-in URL to `/sign-in`.
 2. Enable Clerk's native Supabase integration, then add the Clerk issuer (`https://<your-instance>`) under Supabase **Authentication → Third-party auth**.
-3. Apply the six ordered files in `supabase/migrations` to an empty Supabase project (see [setup notes](docs/SETUP.md)).
+3. Apply the ordered files in `supabase/migrations` to an empty Supabase project (see [setup notes](docs/SETUP.md)). On an existing project, apply pending files in filename order; onboarding completion and progress live in `passport.member_preferences` and are reached only through `api.onboarding`.
 4. As database owner, add the exact issuer to `passport.trusted_issuers`.
 5. Sign in once, provision your operator profile, then run `select passport.bootstrap('<profile-uuid>')` once as database owner.
 

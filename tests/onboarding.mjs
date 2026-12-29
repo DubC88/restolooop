@@ -23,8 +23,10 @@ try {
 
   const initial = await rpc("alice", "state");
   assert.equal(initial.member, false);
+  assert.equal(initial.completed, false);
   assert.equal(initial.areas.length, 0);
   assert.ok(initial.launch.some((x) => x.name === "Ville-Marie"));
+  await assert.rejects(rpc("alice", "progress", { step: "tastes" }), /denied/);
 
   const draft = {
     firstName: "Alice",
@@ -41,6 +43,7 @@ try {
   const alice = await rpc("alice", "complete", draft);
   assert.equal(alice.member, true);
   assert.equal(alice.completed, true);
+  assert.equal(alice.step, "complete");
   assert.equal(alice.serial, 1);
   assert.equal(alice.memberNo, "RL-00001");
   assert.equal(alice.firstName, "Alice");
@@ -60,6 +63,12 @@ try {
   const again = await rpc("alice", "complete", draft);
   assert.equal(again.welcome, alice.welcome);
   assert.equal(again.memberNo, alice.memberNo);
+  assert.equal(again.step, "complete");
+  assert.equal(
+    (await rpc("alice", "progress", { step: "neighbourhood" })).step,
+    "complete",
+  );
+  assert.equal(await count("select count(*) n from passport.passports"), 1);
   assert.equal(await count("select count(*) n from passport.passports"), 1);
   assert.equal(
     await count("select count(*) n from passport.passport_welcome_stamps"),
@@ -95,6 +104,12 @@ try {
     { complete: { ...draft, firstName: "x".repeat(61) } },
     { complete: { ...draft, invite: "not-a-token" } },
     { complete: { ...draft, areas: Array(7).fill("Vimont") } },
+    { complete: { ...draft, areas: [] } },
+    { complete: { firstName: "Sans quartier" } },
+    { progress: { step: "complete" } },
+    { progress: { step: "inconnu" } },
+    { progress: {} },
+    { progress: "tastes" },
     { nominations: { nominations: [{ name: "" }] } },
     { nominations: { nominations: [{ name: "a\nb" }] } },
     { nominations: { nominations: [{ name: "x".repeat(81) }] } },
@@ -177,6 +192,7 @@ try {
 
   const bob = await rpc("bob", "complete", {
     firstName: "Bob",
+    areas: ["Villeray"],
     invite: invited.invite,
     marketing: false,
   });
@@ -188,6 +204,7 @@ try {
   assert.equal(aliceAfter.referrals, 1);
   const bobAgain = await rpc("bob", "complete", {
     firstName: "Bob",
+    areas: ["Villeray"],
     invite: invited.invite,
   });
   assert.equal(bobAgain.welcome, bob.welcome);
@@ -247,6 +264,69 @@ try {
   ]);
   await assert.rejects(rpc("bob", "state"), /denied/);
   await assert.rejects(rpc("alice", "state", { big: "x".repeat(5000) }), /invalid/);
+
+  // Existing member from the earlier join flow: keep the waitlist number and
+  // saved preferences, stay incomplete until the missing details are saved.
+  const legacy = await db.transaction(async (tx) => {
+    await session(tx, "legacy");
+    const id = (await tx.query("select api.identity(true) id")).rows[0].id;
+    await tx.query("select api.preferences($1,$2)", [
+      "save",
+      JSON.stringify({ areas: ["Rosemont"], tastes: ["sushi"] }),
+    ]);
+    return id;
+  });
+  const legacyState = await rpc("legacy", "state");
+  assert.equal(legacyState.member, true);
+  assert.equal(legacyState.completed, false);
+  assert.equal(legacyState.step, null);
+  assert.equal(legacyState.primary, null);
+  assert.deepEqual(legacyState.areas, ["Rosemont"]);
+  assert.deepEqual(legacyState.tastes, ["sushi"]);
+  assert.equal(
+    await count(
+      "select count(*) n from passport.passports where member_id=$1",
+      [legacy],
+    ),
+    0,
+  );
+  const resumed = await rpc("legacy", "progress", { step: "neighbourhood" });
+  assert.equal(resumed.step, "neighbourhood");
+  assert.equal(resumed.completed, false);
+  await rpc("legacy", "consent", { marketing: true });
+  const serial = legacyState.serial;
+  const doneLegacy = await rpc("legacy", "complete", {
+    firstName: "Ancien",
+    areas: ["Rosemont"],
+    tastes: ["sushi"],
+    marketing: true,
+  });
+  assert.equal(doneLegacy.completed, true);
+  assert.equal(doneLegacy.step, "complete");
+  assert.equal(doneLegacy.memberNo, "RL-" + String(serial).padStart(5, "0"));
+  assert.equal(doneLegacy.marketing, true);
+  assert.equal(
+    await count(
+      "select count(*) n from passport.consents where user_id=$1 and purpose='marketing'",
+      [legacy],
+    ),
+    1,
+  );
+  assert.equal(
+    await count(
+      "select count(*) n from passport.passports where member_id=$1",
+      [legacy],
+    ),
+    1,
+  );
+  assert.equal(
+    await count(
+      "select count(*) n from passport.passport_welcome_stamps where member_id=$1",
+      [legacy],
+    ),
+    1,
+  );
+  assert.deepEqual((await rpc("legacy", "state")).tastes, ["sushi"]);
 
   await assert.rejects(
     db.transaction(async (tx) => {
