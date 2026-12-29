@@ -6,7 +6,19 @@ import Image from "next/image";
 import { Show, UserButton } from "@clerk/nextjs";
 import Counter from "./counter";
 import Login from "./login";
+import MemberApp from "./member";
+import Onboarding from "./onboarding";
 import { useLocale, useText } from "./language";
+
+const MEMBER_PATHS = [
+  "/me",
+  "/me/passport",
+  "/me/preferences",
+  "/me/nominations",
+  "/me/invite",
+  "/me/profile",
+  "/explore",
+];
 
 export function Icon({ name, size = 24 }: { name: string; size?: number }) {
   return (
@@ -92,7 +104,7 @@ export default function Interface({
                     <UserButton />
                   </Show>
                 )}
-                <Link className="btn wide" href="/join">
+                <Link className="btn wide" href="/onboarding">
                   {t("Inscription gratuite", "Join free")}
                 </Link>
                 <button
@@ -132,6 +144,10 @@ export default function Interface({
         </main>
       ) : path.startsWith("/sign-in") ? (
         <Login />
+      ) : path === "/onboarding" || path === "/join" ? (
+        <Onboarding key={path} origin={origin} />
+      ) : MEMBER_PATHS.includes(path) ? (
+        <MemberApp key={path} path={path} origin={origin} />
       ) : (
         content
       )}
@@ -140,7 +156,7 @@ export default function Interface({
 }
 function Landing({ merchant }: { merchant: boolean }) {
   const t = useText();
-  const start = merchant ? "/restaurants/start" : "/join";
+  const start = merchant ? "/restaurants/start" : "/onboarding";
   const [taste, choose] = useState("");
   return (
     <main>
@@ -324,7 +340,7 @@ function Landing({ merchant }: { merchant: boolean }) {
             ))}
           </div>
           {taste && (
-            <Link className="btn" href="/join">
+            <Link className="btn" href="/onboarding">
               {t("Modifier mes choix", "Edit my choices")} →
             </Link>
           )}

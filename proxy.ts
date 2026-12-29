@@ -6,12 +6,12 @@ const clerkReady = Boolean(
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
 );
 
+// Onboarding starts before account creation (chapters 1-2 are public); the
+// account step signs up with Clerk and is saved against the session it creates.
 const isProtectedRoute = createRouteMatcher([
-  "/join(.*)",
   "/invite/:path*",
   "/me(.*)",
   "/explore(.*)",
-  "/onboarding(.*)",
   "/q/:path*",
   "/staff(.*)",
   "/dashboard(.*)",

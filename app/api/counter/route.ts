@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (
     !sameOrigin(req) ||
     !req.headers.get("content-type")?.startsWith("application/json") ||
-    Number(req.headers.get("content-length") ?? Infinity) > 2048
+    Number(req.headers.get("content-length") ?? Infinity) > 4096
   )
     return fail("denied");
   try {
@@ -88,7 +88,9 @@ export async function POST(req: NextRequest) {
       { accessToken: () => session.getToken(), db: { schema: "api" } },
     );
     const { data, error } =
-      op === "preferences"
+      op === "onboarding"
+        ? await db.rpc("onboarding", { op: arg, payload })
+        : op === "preferences"
         ? await db.rpc("preferences", { arg, detail })
         : op === "manage"
           ? await db.rpc("manage", { op: arg, loc: loc || null, payload })
@@ -116,9 +118,15 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return fail(
       e instanceof Error &&
-        ["denied", "repeat", "terms", "expired", "used", "closed"].includes(
-          e.message,
-        )
+        [
+          "denied",
+          "invalid",
+          "repeat",
+          "terms",
+          "expired",
+          "used",
+          "closed",
+        ].includes(e.message)
         ? e.message
         : "unavailable",
     );

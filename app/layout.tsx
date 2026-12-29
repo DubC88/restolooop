@@ -1,5 +1,6 @@
 import "../public/brand/restolooop.css";
 import "./globals.css";
+import "./onboarding.css";
 import { LanguageProvider } from "./language";
 import Providers from "./providers";
 export const metadata = {

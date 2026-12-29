@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node tests/check.mjs",
+    "test": "node tests/check.mjs && node tests/onboarding.mjs",
     "typecheck": "tsc --noEmit",
     "test:race": "node tests/race.mjs"
   },

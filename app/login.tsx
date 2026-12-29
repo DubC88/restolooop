@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useText } from "./language";
 
 const allowlist =
-  /^\/(join|onboarding|explore|staff|dashboard|admin|restaurants\/start|me(\/(passport|rewards|saved|invites))?|invite\/[a-f0-9-]{36}|q\/[a-f0-9-]{36})$/;
+  /^\/(join|onboarding|explore|staff|dashboard|admin|restaurants\/start|me(\/(passport|rewards|saved|invites|preferences|nominations|invite|profile))?|invite\/[a-f0-9-]{36}|q\/[a-f0-9-]{36})$/;
 
 export default function Login() {
   const t = useText();
