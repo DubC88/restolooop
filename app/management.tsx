@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { useText } from "./interface";
+import { useText } from "./language";
 import { rpc } from "./counter";
 type Application = {
   name: string;

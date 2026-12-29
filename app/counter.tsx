@@ -3,14 +3,19 @@ import { Preferences } from "./preferences";
 import { Stamp } from "./stamp";
 import dynamic from "next/dynamic";
 import { LiveContext, type Live } from "./signals";
-const Listener = dynamic(() => import("./pilot").then((m) => m.Listener), {
+const Listener = dynamic(() => import("./live").then((m) => m.Listener), {
   ssr: false,
 });
 import Management from "./management";
 import Link from "next/link";
 import { useEffect, useState, useRef, useContext, useCallback } from "react";
 import Image from "next/image";
-import { Cover, Language, Icon, useText, demo } from "./interface";
+import { Cover, Icon } from "./interface";
+import { Language, useText } from "./language";
+
+function siteOrigin(origin: string) {
+  return origin || (typeof window === "undefined" ? "" : window.location.origin);
+}
 type Venue = {
   id: string;
   name: string;
@@ -23,7 +28,6 @@ type Venue = {
 type Space = {
   live?: Live;
   venues: Venue[];
-  pair?: string;
   member?: number;
   admin?: boolean;
 };
@@ -161,10 +165,8 @@ export default function Counter({
   const t = useText();
   const [space, setSpace] = useState<Space>(),
     [index, setIndex] = useState(0),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const [page, setPage] = useState(path),
-    [pair, setPair] = useState(false);
+    [error, setError] = useState("");
+  const [page, setPage] = useState(path);
   const first = useRef(false);
   const handle = useCallback(
     (err: Error) => {
@@ -179,10 +181,7 @@ export default function Counter({
   useEffect(() => {
     if (first.current) return;
     first.current = true;
-    const key = location.hash.slice(1);
-    const pairing = demo && path === "/pair" && key;
-
-    rpc<Space>(pairing ? "pair" : "init", "", pairing || "")
+    rpc<Space>("init")
       .then((s) => {
         const idx = s.venues.findIndex((v) => v.code === path.split("/")[2]);
         if (path.startsWith("/q/") && idx < 0) throw Error("expired");
@@ -194,41 +193,11 @@ export default function Counter({
               : -1;
         setIndex(Math.max(0, idx, roleIdx));
         setSpace(s);
-        if (pairing) {
-          setPage("/staff");
-          history.replaceState(null, "", "/staff");
-        }
       })
       .catch(handle);
   }, [handle, path]);
   const v = space?.venues[index];
-  const reset = async (arg: string) => {
-    if (
-      !confirm(
-        t(
-          "Recommencer cette démo pour tous les appareils jumelés?",
-          "Restart this demo for all paired devices?",
-        ),
-      )
-    )
-      return;
-    setBusy(true);
-    try {
-      await rpc("reset", "", arg);
-      location.replace("/demo");
-    } catch (e) {
-      handle(e as Error);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const roles = [
-    ["/me/passport", t("Client", "Diner")],
-    ["/staff", t("Caisse", "Cashier")],
-    ["/dashboard", t("Propriétaire", "Owner")],
-    ["/admin", t("Révision", "Review")],
-    ["/demo", t("Vue double", "Split view")],
-  ];
+  const site = siteOrigin(origin);
   const diner =
     page === "/onboarding" ||
     page.startsWith("/invite/") ||
@@ -242,57 +211,9 @@ export default function Counter({
     ["/me/rewards", "gift", t("Récompenses", "Rewards")],
     ["/me", "user", t("Profil", "Profile")],
   ];
-  const split = demo && page === "/demo";
   return (
     <main className="wrap workspace">
-      {demo && (
-        <div className="toolbar">
-          <div className="row">
-            {roles.map(([url, label]) => (
-              <a
-                key={url}
-                className={page === url ? "selected" : ""}
-                href={url}
-              >
-                {label}
-              </a>
-            ))}
-          </div>
-          <div className="row">
-            <button onClick={() => setPair(!pair)}>
-              {t("Jumeler", "Pair")} ↗
-            </button>
-            <select
-              disabled={busy}
-              aria-label={t("Scénario", "Scenario")}
-              value=""
-              onChange={(e) => reset(e.target.value)}
-            >
-              <option disabled value="">
-                {t("Rejouer", "Restart")}
-              </option>
-              <option value="four">4 / 5</option>
-              <option value="zero">0 / 5</option>
-              <option value="gold">Gold</option>
-            </select>
-          </div>
-        </div>
-      )}
-      {pair && space?.pair && (
-        <div className="panel center">
-          <h3>
-            {t(
-              "Ouvrez la caisse sur un autre appareil",
-              "Open checkout on another device",
-            )}
-          </h3>
-          <Code text={origin + "/pair#" + space.pair} />
-          <a href={origin + "/pair#" + space.pair}>
-            {t("Lien de jumelage", "Pairing link")}
-          </a>
-        </div>
-      )}
-      {!demo && space && (
+      {space && (
         <div className="row">
           <Link href="/restaurants/start">
             {t("Configurer mon restaurant", "Set up my restaurant")}
@@ -306,8 +227,7 @@ export default function Counter({
           {space.admin && <Link href="/admin">Admin</Link>}
         </div>
       )}
-      {!demo &&
-        space &&
+      {space &&
         (page === "/restaurants/start" ||
           (page === "/admin" && space.admin)) && (
           <Management admin={page === "/admin"} />
@@ -343,7 +263,7 @@ export default function Counter({
       {!space && !error && (
         <p role="status">{t("Ouverture du passeport…", "Opening Passport…")}</p>
       )}
-      {space && !demo && !space.member && (diner || page === "/join") ? (
+      {space && !space.member && (diner || page === "/join") ? (
         <div className="panel">
           <h2>{t("Créer mon passeport", "Create my Passport")}</h2>
           <button
@@ -410,19 +330,18 @@ export default function Counter({
                   )}
                 </div>
                 <LiveContext.Provider value={space.live ?? null}>
-                  <div key={v.id} className={split ? "split" : "single"}>
+                  <div key={v.id} className="single">
                     {page === "/onboarding" ? (
                       <Preferences loc={v.id} />
                     ) : (
-                      (split || diner || page === "/join") && (
-                        <Diner v={v} page={page} origin={origin} />
+                      (diner || page === "/join") && (
+                        <Diner v={v} page={page} origin={site} />
                       )
                     )}
-                    {(split || page === "/staff") && <Staff v={v} />}
-                    {page === "/dashboard" && <Owner v={v} origin={origin} />}
+                    {page === "/staff" && <Staff v={v} />}
+                    {page === "/dashboard" && <Owner v={v} origin={site} />}
                     {page === "/admin" && <Review v={v} />}
                     {!diner &&
-                      !split &&
                       !["/staff", "/dashboard", "/admin", "/join"].includes(
                         page,
                       ) && (
@@ -467,7 +386,7 @@ function Explore({
       <div className="thirds">
         {list.map((v) => (
           <button key={v.id} onClick={() => open(venues.indexOf(v))}>
-            {demo && v.photo && (
+            {v.photo && (
               <Image
                 width={400}
                 height={250}
@@ -572,7 +491,6 @@ function Diner({
     [book, flip] = useState(false),
     [invite, link] = useState("");
   const [now, tick] = useState(0);
-  const first = useRef(true);
   const action = useCallback(
     (op: string, arg = "") =>
       run(async () => {
@@ -581,20 +499,11 @@ function Diner({
           ...data,
           token: data.token || (old?.id === data.id ? old?.token : undefined),
         }));
-        first.current = false;
         tick(Date.now());
       }),
     [run, v.id],
   );
-  const refresh = useCallback(
-    () =>
-      action(
-        first.current && demo && ["/demo", "/me/passport"].includes(page)
-          ? "open"
-          : "card",
-      ),
-    [page, action],
-  );
+  const refresh = useCallback(() => action("card"), [action]);
   const pending = c?.status === "pending";
   const live = useContext(LiveContext);
   useRefresh(refresh, pending);
@@ -632,37 +541,22 @@ function Diner({
         <h3>
           {t("Un ami, deux passeports or.", "Two friends. Two Gold Passports.")}
         </h3>
-        {demo ? (
-          <p>
-            {t(
-              "Utilisez le scénario Gold pour voir une invitation qualifiée.",
-              "Use the Gold scenario to see a qualified referral.",
-            )}
-          </p>
-        ) : (
-          <>
-            <button
-              className="btn"
-              onClick={() =>
-                run(async () =>
-                  link(
-                    origin +
-                      "/invite/" +
-                      (await rpc<{ invite: string }>("invite", v.id)).invite,
-                  ),
-                )
-              }
-            >
-              {t("Créer un lien", "Create link")}
-            </button>
-            {invite && (
-              <input
-                readOnly
-                value={invite}
-                onFocus={(e) => e.target.select()}
-              />
-            )}
-          </>
+        <button
+          className="btn"
+          onClick={() =>
+            run(async () =>
+              link(
+                origin +
+                  "/invite/" +
+                  (await rpc<{ invite: string }>("invite", v.id)).invite,
+              ),
+            )
+          }
+        >
+          {t("Créer un lien", "Create link")}
+        </button>
+        {invite && (
+          <input readOnly value={invite} onFocus={(e) => e.target.select()} />
         )}
         {message}
       </section>
@@ -1074,13 +968,7 @@ function Owner({ v, origin }: { v: Venue; origin: string }) {
               href={
                 "data:text/csv;charset=utf-8," +
                 encodeURIComponent(
-                  (demo
-                    ? t(
-                        "Démo seulement · données fictives",
-                        "Demo only · fictional data",
-                      ) + "\n"
-                    : "") +
-                    days +
+                  days +
                     " " +
                     t("jours", "days") +
                     "\n" +
@@ -1096,55 +984,47 @@ function Owner({ v, origin }: { v: Venue; origin: string }) {
               </button>
             )}
           </div>
-          {!demo && (
-            <details>
-              <summary>{t("Accès et carte", "Access and card")}</summary>
-              <label>
-                {t(
-                  "Identifiant interne du profil vérifié",
-                  "Verified internal profile ID",
-                )}
-                <input
-                  value={staffId}
-                  onChange={(e) => identify(e.target.value)}
-                />
-              </label>
-              <div className="row">
-                {[
-                  ["staff_grant", t("Autoriser", "Grant staff access")],
-                  ["staff_revoke", t("Révoquer", "Revoke staff access")],
-                  [
-                    "pause",
-                    t("Suspendre les nouvelles cartes", "Pause new cards"),
-                  ],
-                  ["resume", t("Reprendre", "Resume")],
-                  [
-                    "rotate",
-                    t(
-                      "Remplacer le QR et invalider l’ancien",
-                      "Rotate QR and invalidate previous sign",
-                    ),
-                  ],
-                  ["disable", t("Désactiver le QR", "Disable QR")],
-                ].map(([op, label]) => (
-                  <button
-                    key={op}
-                    onClick={() => {
-                      if (confirm(label + "?"))
-                        run(async () => {
-                          await rpc("manage", v.id, op, "", {
-                            profile: staffId,
-                          });
-                          location.reload();
+          <details>
+            <summary>{t("Accès et carte", "Access and card")}</summary>
+            <label>
+              {t(
+                "Identifiant interne du profil vérifié",
+                "Verified internal profile ID",
+              )}
+              <input value={staffId} onChange={(e) => identify(e.target.value)} />
+            </label>
+            <div className="row">
+              {[
+                ["staff_grant", t("Autoriser", "Grant staff access")],
+                ["staff_revoke", t("Révoquer", "Revoke staff access")],
+                ["pause", t("Suspendre les nouvelles cartes", "Pause new cards")],
+                ["resume", t("Reprendre", "Resume")],
+                [
+                  "rotate",
+                  t(
+                    "Remplacer le QR et invalider l’ancien",
+                    "Rotate QR and invalidate previous sign",
+                  ),
+                ],
+                ["disable", t("Désactiver le QR", "Disable QR")],
+              ].map(([op, label]) => (
+                <button
+                  key={op}
+                  onClick={() => {
+                    if (confirm(label + "?"))
+                      run(async () => {
+                        await rpc("manage", v.id, op, "", {
+                          profile: staffId,
                         });
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </details>
-          )}
+                        location.reload();
+                      });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
           {sign && (
             <>
               <div className="sign">
@@ -1155,14 +1035,6 @@ function Owner({ v, origin }: { v: Venue; origin: string }) {
                   height={38}
                 />
                 <h3>{v.name}</h3>
-                {demo && (
-                  <b>
-                    {t(
-                      "Démo seulement · données fictives",
-                      "Demo only · fictional data",
-                    )}
-                  </b>
-                )}
                 <Code text={url} />
                 <p>
                   {t(
@@ -1183,12 +1055,11 @@ function Owner({ v, origin }: { v: Venue; origin: string }) {
                   <option value="letter">Letter</option>
                   <option value="A4">A4</option>
                 </select>
-                {!demo &&
-                  (["svg", "png"] as const).map((f) => (
-                    <button key={f} onClick={() => downloadQR(url, f, "qr")}>
-                      {f.toUpperCase()} ↓
-                    </button>
-                  ))}
+                {(["svg", "png"] as const).map((f) => (
+                  <button key={f} onClick={() => downloadQR(url, f, "qr")}>
+                    {f.toUpperCase()} ↓
+                  </button>
+                ))}
               </div>
               <button className="btn" onClick={() => window.print()}>
                 {t("Imprimer", "Print")}

@@ -1,5 +1,8 @@
 import "../public/brand/restolooop.css";
 import "./globals.css";
+import "./onboarding.css";
+import { LanguageProvider } from "./language";
+import Providers from "./providers";
 export const metadata = {
   title: "Restolooop · Passeport",
   description: "Découvrez les restos de Montréal et de Laval.",
@@ -13,7 +16,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fr-CA">
-      <body>{children}</body>
+      <body>
+        <LanguageProvider>
+          <Providers>{children}</Providers>
+        </LanguageProvider>
+      </body>
     </html>
   );
 }

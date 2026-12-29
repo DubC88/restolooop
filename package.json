@@ -7,17 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "dev:demo": "node scripts/next-mode.mjs demo dev -p 3000",
-    "dev:pilot": "node scripts/next-mode.mjs pilot dev -p 3001",
-    "build:demo": "node scripts/next-mode.mjs demo build",
-    "build:pilot": "node scripts/next-mode.mjs pilot build",
-    "start:demo": "node scripts/next-mode.mjs demo start -p 3000",
-    "start:pilot": "node scripts/next-mode.mjs pilot start -p 3001",
-    "test": "node tests/check.mjs",
+    "test": "node tests/check.mjs && node tests/onboarding.mjs",
     "typecheck": "tsc --noEmit",
-    "test:race": "node tests/race.mjs",
-    "test:ui": "node tests/ui.mjs",
-    "test:isolation": "node tests/isolation.mjs"
+    "test:race": "node tests/race.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

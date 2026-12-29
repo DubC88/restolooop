@@ -1,35 +1,36 @@
 "use client";
-import { ClerkProvider, SignIn, UserButton } from "@clerk/nextjs";
-import { frFR, enUS } from "@clerk/localizations";
+import { Show, SignIn } from "@clerk/nextjs";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-export default function Login({ en }: { en: boolean }) {
+import { useText } from "./language";
+
+const allowlist =
+  /^\/(join|onboarding|explore|staff|dashboard|admin|restaurants\/start|me(\/(passport|rewards|saved|invites|preferences|nominations|invite|profile))?|invite\/[a-f0-9-]{36}|q\/[a-f0-9-]{36})$/;
+
+export default function Login() {
+  const t = useText();
   const target = useSearchParams().get("next") || "/me/passport";
-  const safe =
-    /^\/(join|staff|admin|dashboard|me\/passport|restaurants\/start|invite\/[a-f0-9-]{36}|q\/[a-f0-9-]{36})$/.test(
-      target,
-    )
-      ? target
-      : "/me/passport";
+  const safe = allowlist.test(target) ? target : "/me/passport";
   return (
     <main className="wrap narrow">
-      <ClerkProvider
-        localization={en ? enUS : frFR}
-        appearance={{
-          variables: {
-            colorPrimary: "#0F372B",
-            colorBackground: "#FFFCF7",
-            fontFamily: "Lato",
-          },
-        }}
+      <Show
+        when="signed-in"
+        fallback={
+          <SignIn
+            routing="hash"
+            withSignUp
+            forceRedirectUrl={safe}
+            signUpForceRedirectUrl={safe}
+          />
+        }
       >
-        <UserButton />
-        <SignIn
-          routing="hash"
-          withSignUp
-          forceRedirectUrl={safe}
-          signUpForceRedirectUrl={safe}
-        />
-      </ClerkProvider>
+        <section className="panel center">
+          <h2>{t("Vous êtes connecté", "You are signed in")}</h2>
+          <Link className="btn" href={safe}>
+            {t("Continuer", "Continue")}
+          </Link>
+        </section>
+      </Show>
     </main>
   );
 }

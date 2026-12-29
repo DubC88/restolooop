@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { useText, demo } from "./interface";
+import { useText } from "./language";
 import { rpc } from "./counter";
 export const interests = [
   ["brunch", "Brunch", "Brunch"],
@@ -162,11 +162,6 @@ export function Preferences({ loc }: { loc: string }) {
           {step === 1 ? t("Continuer", "Continue") : t("Enregistrer", "Save")}
         </button>
       </div>
-      {demo && (
-        <small>
-          {t("Choix fictifs seulement", "Fictional preferences only")}
-        </small>
-      )}
     </section>
   );
 }

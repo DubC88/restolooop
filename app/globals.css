@@ -197,7 +197,6 @@ button:active,
 .btn:active {
   transform: translateY(1px);
 }
-.notice,
 .bar,
 .row,
 nav,
@@ -205,32 +204,15 @@ nav,
 .reassure,
 .between,
 .heading,
-.toolbar,
 .reward,
 .queue {
   display: flex;
   align-items: center;
   gap: 16px;
 }
-.notice {
-  background: var(--g);
-  color: var(--paper);
-  justify-content: center;
-  font-size: 14px;
-  min-height: 36px;
-}
-.notice a {
-  min-height: 0;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.notice a:hover {
-  color: white;
-}
 .bar,
 .between,
 .heading,
-.toolbar,
 .queue {
   justify-content: space-between;
 }
@@ -247,8 +229,7 @@ nav,
   gap: clamp(16px, 3vw, 44px);
   font-size: 16px;
 }
-.bar a,
-.toolbar a {
+.bar a {
   display: inline-flex;
   align-items: center;
 }
@@ -527,17 +508,11 @@ footer h2 {
 .workspace {
   padding-bottom: 112px;
 }
-.toolbar,
 .tabs {
   padding: 18px 0;
   border-bottom: 1px solid var(--line);
   font-size: 16px;
 }
-.toolbar .row {
-  gap: 6px;
-}
-.toolbar a,
-.toolbar button,
 .tabs a {
   padding: 8px 14px;
   border-radius: 99px;
@@ -576,12 +551,6 @@ input {
 }
 .heading h2 {
   margin-top: 8px;
-}
-.split {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 28px;
-  align-items: start;
 }
 .single,
 .narrow {
@@ -736,12 +705,6 @@ code {
   .wide.btn {
     display: none;
   }
-  .split {
-    grid-template-columns: 1fr;
-  }
-  .toolbar {
-    flex-wrap: wrap;
-  }
   .intro p {
     padding-right: 18px;
   }
@@ -765,10 +728,6 @@ code {
     height: 76px;
   }
   .bar .row {
-    gap: 10px;
-  }
-  .notice {
-    font-size: 12px;
     gap: 10px;
   }
   .hero,
@@ -805,17 +764,6 @@ code {
   }
   .ticket .wrap {
     flex-direction: column;
-  }
-  .toolbar a,
-  .toolbar button {
-    padding: 6px 8px;
-  }
-  .toolbar {
-    font-size: 14px;
-    gap: 6px;
-  }
-  .toolbar .row {
-    gap: 2px;
   }
   .heading {
     flex-wrap: wrap;
@@ -972,11 +920,6 @@ form label {
 .metrics .rate {
   font-size: 18px;
   margin-top: 6px;
-}
-.account {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 10px;
 }
 .cravings {
   padding-bottom: 80px;
