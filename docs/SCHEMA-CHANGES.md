@@ -1,6 +1,6 @@
 # Schema and migration review
 
-The reference SQL was read only. The six ordered files in supabase/migrations are for an empty project. No remote database was inspected, reset or migrated. The database guide and master brief take precedence over the reference drafts' Auth assumptions.
+The reference SQL was read only. The ordered files in supabase/migrations are for an empty project; the 20261228 and 20261229 files also apply forward to an existing project. No remote database was reset or migrated by these files. The database guide and master brief take precedence over the reference drafts' Auth assumptions.
 
 | Migration suffix | Change | Remaining verification |
 |---|---|---|
@@ -10,6 +10,8 @@ The reference SQL was read only. The six ordered files in supabase/migrations ar
 | 04_workspace | Scoped role projection and approved locations | Review public projection and listing access |
 | 05_operations | Bootstrap, submitted listing, independent approval, publication, staff grants, suspension, QR lifecycle and campaign closure | Complete invitation, claim, device, publication version and media lifecycle |
 | 06_preferences | Seed neighbourhoods and interest vocabulary, read and update authenticated preferences | Optional personal fields and onboarding recovery |
+| 20261228000001_onboarding | Passports, welcome stamps, preferences, nominations and consent via api.onboarding; completion lives in passport.member_preferences.completed_at | Apply before serving onboarding; existing incomplete members are prompted, not auto-completed |
+| 20261229000001_onboarding_progress | Adds passport.member_preferences.onboarding_step, records resumable steps through api.onboarding('progress'), requires a neighbourhood for completion, and backfills step='complete' only where completed_at is already set | Backfill leaves names, member numbers, passports, stamps, preferences and consents untouched |
 
 The API functions pin their search path to pg_catalog and the private schema, with public execute revoked. Never grant users CREATE in either schema. SQL derives actors from auth.jwt(). The application uses Clerk's session token callback. There is no Supabase Auth user or UUID cast for the Clerk subject.
 

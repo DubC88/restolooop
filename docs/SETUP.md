@@ -9,7 +9,7 @@ The app is a single Clerk + Supabase runtime. There is no demo mode and no separ
 3. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Only the Clerk publishable key and Supabase URL and publishable key reach browsers. Never supply a service role key.
 4. In Clerk, enable the sign-in methods you want. Prebuilt components use `fr-FR` / `en-US` localizations. Verify cancellation, sign-out, expiration and the return to `/q/[code]`.
 5. Enable Clerk's native Supabase integration and the matching Clerk issuer in Supabase third-party auth. Verify signed session claims `iss`, `sub`, `sid`, `role=authenticated` and `verified=true` against a real token before accepting users. The database denies first provisioning without the verified claim.
-6. Review the six migrations in `supabase/migrations` with a database administrator. Apply them in filename order to an authorized empty isolated target. Add the exact trusted issuer as database owner:
+6. Review the migrations in `supabase/migrations` with a database administrator. Apply them in filename order to an authorized empty isolated target; on an existing project apply only the not-yet-applied files in that order (the onboarding progress migration is additive and backfills completion metadata without changing member numbers, passports, stamps, preferences or consents). Add the exact trusted issuer as database owner:
 
 ```sql
 insert into passport.trusted_issuers(issuer) values ('https://<your-clerk-issuer>');
